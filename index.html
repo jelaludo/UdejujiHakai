@@ -30,19 +30,70 @@
   #status-text { font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: 2px; color: #666; text-align: right; margin-top: 10px; }
   #grip-status { font-family: 'Orbitron', sans-serif; font-size: 10px; letter-spacing: 2px; text-align: right; margin-top: 4px; }
 
+  /* Timer */
+  #timer-display {
+    font-family: 'Orbitron', sans-serif; font-size: 13px; letter-spacing: 2px;
+    color: #555; text-align: right; margin-top: 14px;
+  }
+  #timer-display span { color: #888; font-size: 16px; }
+
+  /* Mode selector */
+  #mode-selector {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: flex; gap: 2px; pointer-events: all;
+  }
+  .mode-btn {
+    font-family: 'Orbitron', sans-serif; font-size: 9px; letter-spacing: 1px;
+    padding: 6px 14px; background: rgba(20,20,30,0.8); border: 1px solid #2a2a3a;
+    color: #555; cursor: pointer; transition: all 0.2s; user-select: none;
+  }
+  .mode-btn:first-child { border-radius: 4px 0 0 4px; }
+  .mode-btn:last-child { border-radius: 0 4px 4px 0; }
+  .mode-btn.active { color: #ddd; border-color: #4a4a6a; background: rgba(40,40,70,0.9); }
+  .mode-btn:hover { color: #999; }
+
+  /* Win overlay — transparent, high-positioned */
   #win-overlay {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 100;
-    display: none; justify-content: center; align-items: center;
-    background: rgba(0,0,0,0.85); flex-direction: column; gap: 20px;
+    display: none; flex-direction: column; align-items: center;
+    background: rgba(0,0,0,0.35);
+    padding-top: 28px;
   }
   #win-overlay.show { display: flex; }
-  #win-overlay h1 { font-family: 'Orbitron', sans-serif; font-size: 48px; font-weight: 900; letter-spacing: 8px; color: #ffcc00; text-shadow: 0 0 40px rgba(255,204,0,0.5); }
-  #win-overlay p { font-size: 14px; color: #888; letter-spacing: 2px; }
-  #win-overlay button {
-    pointer-events: all; font-family: 'Orbitron', sans-serif; font-size: 12px; letter-spacing: 3px;
-    padding: 12px 32px; background: transparent; border: 1px solid #ffcc00; color: #ffcc00; cursor: pointer; transition: all 0.2s;
+
+  #score-panel {
+    padding: 16px 28px 18px;
+    background: rgba(10,10,20,0.75); border: 1px solid rgba(255,204,0,0.15);
+    border-radius: 6px; min-width: 280px;
   }
-  #win-overlay button:hover { background: #ffcc00; color: #0a0a0f; }
+  #score-panel-header {
+    font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 900;
+    letter-spacing: 6px; color: #ffcc00; text-align: center; margin-bottom: 12px;
+    text-shadow: 0 0 20px rgba(255,204,0,0.3);
+  }
+  .score-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .score-row:last-child { border-bottom: none; }
+  .score-label {
+    font-family: 'Orbitron', sans-serif; font-size: 9px;
+    letter-spacing: 2px; color: #666;
+  }
+  .score-value {
+    font-family: 'Orbitron', sans-serif; font-size: 12px; color: #aaa;
+  }
+  .score-row.total { border-top: 1px solid rgba(255,204,0,0.2); padding-top: 10px; margin-top: 4px; }
+  .score-row.total .score-label { color: #ffcc00; font-size: 10px; }
+  .score-row.total .score-value { color: #ffcc00; font-size: 18px; font-weight: 700; }
+
+  #win-reset {
+    margin-top: 16px; pointer-events: all;
+    font-family: 'Orbitron', sans-serif; font-size: 11px; letter-spacing: 3px;
+    padding: 10px 28px; background: transparent; border: 1px solid rgba(255,204,0,0.4);
+    color: rgba(255,204,0,0.8); cursor: pointer; transition: all 0.2s; border-radius: 3px;
+  }
+  #win-reset:hover { background: #ffcc00; color: #0a0a0f; border-color: #ffcc00; }
 
   #instructions {
     position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -53,6 +104,12 @@
 </head>
 <body>
 <canvas id="gameCanvas"></canvas>
+
+<div id="mode-selector">
+  <div class="mode-btn active" data-mode="1">1. BASIC</div>
+  <div class="mode-btn" data-mode="2">2. ULNA–RADIUS</div>
+  <div class="mode-btn" data-mode="3">3. ANATOMICAL</div>
+</div>
 
 <div id="hud">
   <div class="hud-left">
@@ -82,6 +139,7 @@
     <div id="angle-display">40°</div>
     <div id="status-text">POSITIONING...</div>
     <div id="grip-status" style="color:#ff4444">GRIP: OPEN</div>
+    <div id="timer-display">TIME <span id="timer-value">0.0s</span></div>
   </div>
 </div>
 
@@ -91,585 +149,374 @@
   <span class="key">WASD</span> fulcrum &nbsp;·&nbsp;
   <span class="key">SPACE</span> fulcrum pressure &nbsp;·&nbsp;
   <span class="key">RMB</span> release &nbsp;·&nbsp;
-  <span class="key">R</span> reset
+  <span class="key">R</span> reset &nbsp;·&nbsp;
+  <span class="key">1</span><span class="key">2</span><span class="key">3</span> view
 </div>
 
 <div id="win-overlay">
-  <h1>TAP!</h1>
-  <p>SUBMISSION BY ARMBAR</p>
-  <button onclick="resetGame()">RESET</button>
+  <div id="score-panel">
+    <div id="score-panel-header">TAP!</div>
+    <div class="score-row"><span class="score-label">TIME</span><span class="score-value" id="s-time">—</span></div>
+    <div class="score-row"><span class="score-label">AVG LEVERAGE</span><span class="score-value" id="s-leverage">—</span></div>
+    <div class="score-row"><span class="score-label">PEAK GRIP</span><span class="score-value" id="s-grip">—</span></div>
+    <div class="score-row"><span class="score-label">PEAK FULCRUM</span><span class="score-value" id="s-fulcrum">—</span></div>
+    <div class="score-row"><span class="score-label">REGRIPS</span><span class="score-value" id="s-regrips">—</span></div>
+    <div class="score-row"><span class="score-label" style="font-size:8px;color:#555" id="s-formula-label">T × L × F × R</span><span class="score-value" style="color:#666" id="s-formula">—</span></div>
+    <div class="score-row total"><span class="score-label">SCORE</span><span class="score-value" id="s-total">—</span></div>
+  </div>
+  <button id="win-reset" onclick="resetGame()">RESET</button>
 </div>
 
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 let W, H, cx, cy;
-function resize() { W=canvas.width=innerWidth; H=canvas.height=innerHeight; cx=W/2; cy=H/2; }
-resize(); addEventListener('resize', resize);
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight;cx=W/2;cy=H/2;}
+resize(); addEventListener('resize',resize);
 
-const V = {
-  add:(a,b)=>({x:a.x+b.x,y:a.y+b.y}), sub:(a,b)=>({x:a.x-b.x,y:a.y-b.y}),
-  scale:(a,s)=>({x:a.x*s,y:a.y*s}), len:a=>Math.sqrt(a.x*a.x+a.y*a.y),
+const V={
+  add:(a,b)=>({x:a.x+b.x,y:a.y+b.y}),sub:(a,b)=>({x:a.x-b.x,y:a.y-b.y}),
+  scale:(a,s)=>({x:a.x*s,y:a.y*s}),len:a=>Math.sqrt(a.x*a.x+a.y*a.y),
   norm:a=>{const l=V.len(a)||1;return{x:a.x/l,y:a.y/l};},
-  dot:(a,b)=>a.x*b.x+a.y*b.y,
-  lerp:(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}),
-  dist:(a,b)=>V.len(V.sub(a,b)),
-  perp:(a)=>({x:-a.y,y:a.x}),
+  dot:(a,b)=>a.x*b.x+a.y*b.y,lerp:(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}),
+  dist:(a,b)=>V.len(V.sub(a,b)),perp:a=>({x:-a.y,y:a.x}),
 };
 
-// ─── ANATOMY ───
-// Humerus: shoulder → elbow
-// Forearm (ulna+radius): elbow → wrist  ← sweet spot is at distal end
-// Hand (carpals+metacarpals): wrist → fingertips ← grip slides here = bad
+const HUMERUS_LEN=150,FOREARM_LEN=135,HAND_LEN=55;
+const JOINT_R=14,BONE_W=8,GRAB_DIST=38,ULNA_SPREAD=10;
+const START_ANGLE=40,TAP_ANGLE=-5,MAX_HYPER=-8,MAX_FLEX=90;
 
-const HUMERUS_LEN = 150;
-const FOREARM_LEN = 135;  // ulna/radius length
-const HAND_LEN = 55;
-const ULNA_RADIUS_SPREAD = 6; // half-gap between the two bones
-const JOINT_R = 14;
-const BONE_W = 8;
-const GRAB_DIST = 38;
+const totalLen=HUMERUS_LEN+FOREARM_LEN+HAND_LEN;
+const humerusFrac=HUMERUS_LEN/totalLen;
+const forearmFrac=FOREARM_LEN/totalLen;
+const wristFrac=humerusFrac+forearmFrac;
+const sweetSpotT=wristFrac-0.03;
 
-const START_ANGLE = 40;
-const TAP_ANGLE = -5;
-const MAX_HYPER = -8;
-const MAX_FLEX = 90;
+let viewMode=1;
 
-// ─── STATE ───
-let arm, fulcrum, mouse={x:0,y:0}, keys={}, spaceHeld=false;
-let gripLocked=false, gripArmT=0; // gripArmT: 0=shoulder, ~0.5=elbow, ~0.85=wrist sweet spot, 1.0+=hand
-let gripForce=0, fulcrumForce=0, leverage=0, extensionVis=0;
-let tapTimer=0, gameWon=false, time=0;
+document.querySelectorAll('.mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{viewMode=parseInt(btn.dataset.mode);
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');});
+});
 
-// V3: shoulder wander
-let shoulderBase, shoulderTarget, shoulderWanderTimer=0;
+let arm,fulcrum,mouse={x:0,y:0},keys={},spaceHeld=false;
+let gripLocked=false,gripArmT=0;
+let gripForce=0,fulcrumForce=0,leverage=0,extensionVis=0;
+let tapTimer=0,gameWon=false,time=0;
+let shoulderBase,shoulderTarget,shoulderWanderTimer=0;
+
+// Scoring accumulators
+let gameTimer=0, gameStarted=false;
+let leverageSum=0, leverageSamples=0;
+let peakGrip=0, peakFulcrum=0, regrips=0;
+let wasGripping=false;
 
 function deg2rad(d){return d*Math.PI/180;}
 
-// ─── ARM PARAMETRIC SYSTEM ───
-// Total arm length parameterized 0→1:
-//   0.0 → shoulder
-//   humerusFrac → elbow
-//   humerusFrac + forearmFrac → wrist (SWEET SPOT)
-//   1.0 → fingertips
-
-const totalLen = HUMERUS_LEN + FOREARM_LEN + HAND_LEN;
-const humerusFrac = HUMERUS_LEN / totalLen;
-const forearmFrac = FOREARM_LEN / totalLen;
-const wristFrac = humerusFrac + forearmFrac; // ~0.84
-const sweetSpotT = wristFrac - 0.03;        // just proximal to wrist
-
-function armPointAtT(t) {
-  // Returns world position for parametric t along the arm
-  if (t <= humerusFrac) {
-    const localT = t / humerusFrac;
-    return V.lerp(arm.shoulder, arm.elbow, localT);
-  } else if (t <= wristFrac) {
-    const localT = (t - humerusFrac) / forearmFrac;
-    return V.lerp(arm.elbow, arm.wrist, localT);
-  } else {
-    const localT = (t - wristFrac) / (1 - wristFrac);
-    return V.lerp(arm.wrist, arm.hand, Math.min(1, localT));
-  }
+function armPointAtT(t){
+  if(t<=humerusFrac)return V.lerp(arm.shoulder,arm.elbow,t/humerusFrac);
+  if(t<=wristFrac)return V.lerp(arm.elbow,arm.wrist,(t-humerusFrac)/forearmFrac);
+  return V.lerp(arm.wrist,arm.hand,Math.min(1,(t-wristFrac)/(1-wristFrac)));
 }
 
-// Leverage based on grip position
-function leverageAtT(t) {
-  // Sweet spot is near wristFrac. Falls off in both directions.
-  // On distal forearm (t ~ 0.75-0.84): full leverage
-  // Closer to elbow: drops
-  // On hand (past wrist): drops rapidly
-  const dist = Math.abs(t - sweetSpotT);
-  if (t >= wristFrac) {
-    // On hand — drops fast
-    const handDist = t - wristFrac;
-    return Math.max(0.05, 1 - handDist * 8);
-  }
-  if (t >= humerusFrac) {
-    // On forearm — good zone
-    return Math.max(0.2, 1 - dist * 3);
-  }
-  // On humerus — poor leverage
+function leverageAtT(t){
+  if(t>=wristFrac)return Math.max(0.05,1-(t-wristFrac)*8);
+  if(t>=humerusFrac){return Math.max(0.2,1-Math.abs(t-sweetSpotT)*3);}
   return 0.15;
 }
 
-function initArm() {
-  shoulderBase = { x: cx - 120, y: cy - 20 };
-  shoulderTarget = { ...shoulderBase };
-  arm = {
-    shoulder: { ...shoulderBase, radius: JOINT_R + 3 },
-    elbow: { x:0, y:0, radius: JOINT_R },
-    wrist: { x:0, y:0, radius: JOINT_R - 3 },
-    hand: { x:0, y:0, radius: JOINT_R - 6 },
-    upperAngle: deg2rad(10),
-    elbowDeg: START_ANGLE,
-  };
+function initArm(){
+  shoulderBase={x:cx-120,y:cy-20};shoulderTarget={...shoulderBase};
+  arm={shoulder:{...shoulderBase,radius:JOINT_R+3},elbow:{x:0,y:0,radius:JOINT_R},
+    wrist:{x:0,y:0,radius:JOINT_R-3},hand:{x:0,y:0,radius:JOINT_R-6},
+    upperAngle:deg2rad(10),elbowDeg:START_ANGLE};
   updateFK();
 }
-
-function updateFK() {
-  const s = arm.shoulder, ua = arm.upperAngle;
-  arm.elbow.x = s.x + Math.cos(ua) * HUMERUS_LEN;
-  arm.elbow.y = s.y + Math.sin(ua) * HUMERUS_LEN;
-  const fa = ua + deg2rad(arm.elbowDeg);
-  arm.wrist.x = arm.elbow.x + Math.cos(fa) * FOREARM_LEN;
-  arm.wrist.y = arm.elbow.y + Math.sin(fa) * FOREARM_LEN;
-  arm.hand.x = arm.wrist.x + Math.cos(fa) * HAND_LEN;
-  arm.hand.y = arm.wrist.y + Math.sin(fa) * HAND_LEN;
+function updateFK(){
+  const s=arm.shoulder,ua=arm.upperAngle;
+  arm.elbow.x=s.x+Math.cos(ua)*HUMERUS_LEN;arm.elbow.y=s.y+Math.sin(ua)*HUMERUS_LEN;
+  const fa=ua+deg2rad(arm.elbowDeg);
+  arm.wrist.x=arm.elbow.x+Math.cos(fa)*FOREARM_LEN;arm.wrist.y=arm.elbow.y+Math.sin(fa)*FOREARM_LEN;
+  arm.hand.x=arm.wrist.x+Math.cos(fa)*HAND_LEN;arm.hand.y=arm.wrist.y+Math.sin(fa)*HAND_LEN;
+}
+function closestOnSeg(p,a,b){const ab=V.sub(b,a),ap=V.sub(p,a);let t=V.dot(ap,ab)/(V.dot(ab,ab)||1);t=Math.max(0,Math.min(1,t));return{pt:V.add(a,V.scale(ab,t)),t};}
+function closestArmT(p){
+  const segs=[{a:arm.shoulder,b:arm.elbow,tS:0,tE:humerusFrac},{a:arm.elbow,b:arm.wrist,tS:humerusFrac,tE:wristFrac},{a:arm.wrist,b:arm.hand,tS:wristFrac,tE:1.0}];
+  let best=Infinity,bestT=0;for(const s of segs){const{pt,t}=closestOnSeg(p,s.a,s.b);const d=V.dist(p,pt);if(d<best){best=d;bestT=s.tS+t*(s.tE-s.tS);}}
+  return{dist:best,t:bestT};
 }
 
-// Get ulna/radius endpoints (offset from forearm centerline)
-function getUlnaRadius() {
-  const dir = V.norm(V.sub(arm.wrist, arm.elbow));
-  const perp = V.perp(dir);
-  const off = V.scale(perp, ULNA_RADIUS_SPREAD);
-  // At elbow: bones are close together. At wrist: slightly spread.
-  const elbowSpread = 0.4;
-  return {
-    ulna: {
-      start: V.add(arm.elbow, V.scale(off, elbowSpread)),
-      end: V.add(arm.wrist, off),
-    },
-    radius: {
-      start: V.sub(arm.elbow, V.scale(off, elbowSpread)),
-      end: V.sub(arm.wrist, off),
-    }
-  };
+function initGame(){
+  initArm();fulcrum={x:cx+60,y:cy-80,radius:22};
+  gripLocked=false;gripArmT=0;gripForce=0;fulcrumForce=0;leverage=0;extensionVis=0;
+  tapTimer=0;gameWon=false;time=0;shoulderWanderTimer=0;shoulderTarget={...shoulderBase};
+  gameTimer=0;gameStarted=false;leverageSum=0;leverageSamples=0;
+  peakGrip=0;peakFulcrum=0;regrips=0;wasGripping=false;
 }
-
-function closestOnSeg(p, a, b) {
-  const ab=V.sub(b,a), ap=V.sub(p,a);
-  let t = V.dot(ap,ab)/(V.dot(ab,ab)||1);
-  t = Math.max(0, Math.min(1, t));
-  return { pt: V.add(a, V.scale(ab, t)), t };
-}
-
-// Find closest parametric T on the arm to a screen point
-function closestArmT(p) {
-  const segs = [
-    { a: arm.shoulder, b: arm.elbow, tStart: 0, tEnd: humerusFrac },
-    { a: arm.elbow, b: arm.wrist, tStart: humerusFrac, tEnd: wristFrac },
-    { a: arm.wrist, b: arm.hand, tStart: wristFrac, tEnd: 1.0 },
-  ];
-  let bestDist = Infinity, bestT = 0;
-  for (const seg of segs) {
-    const { pt, t } = closestOnSeg(p, seg.a, seg.b);
-    const d = V.dist(p, pt);
-    if (d < bestDist) {
-      bestDist = d;
-      bestT = seg.tStart + t * (seg.tEnd - seg.tStart);
-    }
-  }
-  return { dist: bestDist, t: bestT };
-}
-
-function initGame() {
-  initArm();
-  fulcrum = { x: cx + 60, y: cy - 80, radius: 22 };
-  gripLocked = false; gripArmT = 0;
-  gripForce = 0; fulcrumForce = 0; leverage = 0; extensionVis = 0;
-  tapTimer = 0; gameWon = false; time = 0;
-  shoulderWanderTimer = 0;
-  shoulderTarget = { ...shoulderBase };
-}
-function resetGame() {
-  document.getElementById('win-overlay').classList.remove('show');
-  initGame();
-}
+function resetGame(){document.getElementById('win-overlay').classList.remove('show');initGame();}
 initGame();
 
-addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-addEventListener('keydown', e => {
-  keys[e.key.toLowerCase()] = true;
-  if (e.code === 'Space') { spaceHeld = true; e.preventDefault(); }
-  if (e.key.toLowerCase() === 'r') resetGame();
+addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+  if(e.code==='Space'){spaceHeld=true;e.preventDefault();}
+  if(e.key.toLowerCase()==='r')resetGame();
+  if(e.key==='1'||e.key==='2'||e.key==='3'){viewMode=parseInt(e.key);document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',parseInt(b.dataset.mode)===viewMode));}
 });
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; if (e.code === 'Space') spaceHeld = false; });
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.code==='Space')spaceHeld=false;});
 
-canvas.addEventListener('mousedown', e => {
-  if (e.button === 2) { gripLocked = false; return; }
-  if (e.button !== 0 || gameWon || gripLocked) return;
-  const click = { x: e.clientX, y: e.clientY };
-  const { dist, t } = closestArmT(click);
-  if (dist < GRAB_DIST) {
-    gripLocked = true;
-    gripArmT = t;
-  }
+canvas.addEventListener('mousedown',e=>{
+  if(e.button===2){gripLocked=false;return;}
+  if(e.button!==0||gameWon||gripLocked)return;
+  const{dist,t}=closestArmT({x:e.clientX,y:e.clientY});
+  if(dist<GRAB_DIST){gripLocked=true;gripArmT=t;if(!gameStarted)gameStarted=true;}
 });
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
-function resolveCollisions(c) {
-  const segs = [[arm.shoulder,arm.elbow],[arm.elbow,arm.wrist],[arm.wrist,arm.hand]];
-  for (const [a,b] of segs) {
-    const {pt} = closestOnSeg(c, a, b);
-    const d = V.dist(c, pt), minD = c.radius + BONE_W + 2;
-    if (d < minD && d > 0.01) { const p = V.norm(V.sub(c, pt)); c.x += p.x*(minD-d); c.y += p.y*(minD-d); }
-  }
-  for (const j of [arm.shoulder, arm.elbow, arm.wrist, arm.hand]) {
-    const d = V.dist(c, j), minD = c.radius + j.radius;
-    if (d < minD && d > 0.01) { const p = V.norm(V.sub(c, j)); c.x += p.x*(minD-d); c.y += p.y*(minD-d); }
-  }
+function resolveCollisions(c){
+  const segs=[[arm.shoulder,arm.elbow],[arm.elbow,arm.wrist],[arm.wrist,arm.hand]];
+  for(const[a,b]of segs){const{pt}=closestOnSeg(c,a,b);const d=V.dist(c,pt),m=c.radius+BONE_W+2;if(d<m&&d>0.01){const p=V.norm(V.sub(c,pt));c.x+=p.x*(m-d);c.y+=p.y*(m-d);}}
+  for(const j of[arm.shoulder,arm.elbow,arm.wrist,arm.hand]){const d=V.dist(c,j),m=c.radius+j.radius;if(d<m&&d>0.01){const p=V.norm(V.sub(c,j));c.x+=p.x*(m-d);c.y+=p.y*(m-d);}}
 }
 
-function elbowColor(deg) {
-  const t = Math.max(0, Math.min(1, (START_ANGLE - deg) / (START_ANGLE - TAP_ANGLE)));
-  if (t<0.3) return lerpC([60,100,180],[60,180,160],t/0.3);
-  if (t<0.6) return lerpC([60,180,160],[220,200,60],(t-0.3)/0.3);
-  if (t<0.85) return lerpC([220,200,60],[240,130,30],(t-0.6)/0.25);
+function elbowColor(deg){
+  const t=Math.max(0,Math.min(1,(START_ANGLE-deg)/(START_ANGLE-TAP_ANGLE)));
+  if(t<0.3)return lerpC([60,100,180],[60,180,160],t/0.3);
+  if(t<0.6)return lerpC([60,180,160],[220,200,60],(t-0.3)/0.3);
+  if(t<0.85)return lerpC([220,200,60],[240,130,30],(t-0.6)/0.25);
   return lerpC([240,130,30],[255,40,30],(t-0.85)/0.15);
 }
 function lerpC(a,b,t){return[Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)];}
+function colS(c){return`rgb(${c[0]},${c[1]},${c[2]})`;}
+function colA(c,a){return`rgba(${c[0]},${c[1]},${c[2]},${a})`;}
+
+function computeScore(){
+  const timeSec = gameTimer;
+  const avgLev = leverageSamples > 0 ? leverageSum / leverageSamples : 0;
+
+  // Time bonus: 1000 / time, capped. Faster = more points.
+  // 3s → 333, 5s → 200, 10s → 100, 20s → 50
+  const timeScore = Math.round(1000 / Math.max(timeSec, 1));
+
+  // Leverage bonus: 0.5x at 0% avg, 2x at 100% avg
+  const leverageMultiplier = 0.5 + avgLev * 1.5;
+
+  // Technique bonus: uses fulcrum? fewer regrips?
+  const fulcrumBonus = peakFulcrum > 0.3 ? 1.3 : 1.0;
+  const regripPenalty = Math.max(0.5, 1 - regrips * 0.1);
+
+  const total = Math.round(timeScore * leverageMultiplier * fulcrumBonus * regripPenalty);
+
+  return { timeSec, avgLev, timeScore, leverageMultiplier, fulcrumBonus, regripPenalty, total };
+}
+
+function showWin(){
+  gameWon = true;
+  const s = computeScore();
+
+  document.getElementById('s-time').textContent = s.timeSec.toFixed(1) + 's';
+  document.getElementById('s-leverage').textContent = Math.round(s.avgLev * 100) + '%';
+  document.getElementById('s-grip').textContent = Math.round(peakGrip * 100) + '%';
+  document.getElementById('s-fulcrum').textContent = Math.round(peakFulcrum * 100) + '%';
+  document.getElementById('s-regrips').textContent = regrips;
+
+  const formula = `${s.timeScore} × ${s.leverageMultiplier.toFixed(1)} × ${s.fulcrumBonus.toFixed(1)} × ${s.regripPenalty.toFixed(1)}`;
+  document.getElementById('s-formula-label').textContent = `T × L × F × R`;
+  document.getElementById('s-formula').textContent = formula;
+  document.getElementById('s-total').textContent = s.total;
+
+  // Color code the score
+  const scoreEl = document.getElementById('s-total');
+  if (s.total >= 400) scoreEl.style.color = '#00ff88';
+  else if (s.total >= 200) scoreEl.style.color = '#ffcc00';
+  else scoreEl.style.color = '#ff8844';
+
+  document.getElementById('win-overlay').classList.add('show');
+}
 
 // ─── UPDATE ───
-function update(dt) {
-  if (gameWon) return;
-  time += dt;
+function update(dt){
+  if(gameWon)return;time+=dt;
 
-  // ── V3: SHOULDER WANDER ──
-  shoulderWanderTimer -= dt;
-  if (shoulderWanderTimer <= 0) {
-    shoulderWanderTimer = 2 + Math.random() * 3;
-    const wanderRadius = 60;
-    shoulderTarget = {
-      x: shoulderBase.x + (Math.random() - 0.5) * wanderRadius * 2,
-      y: shoulderBase.y + (Math.random() - 0.5) * wanderRadius * 2,
-    };
-  }
-  // Smooth approach
-  arm.shoulder.x += (shoulderTarget.x - arm.shoulder.x) * 1.2 * dt;
-  arm.shoulder.y += (shoulderTarget.y - arm.shoulder.y) * 1.2 * dt;
+  // Timer
+  if(gameStarted) gameTimer += dt;
+  document.getElementById('timer-value').textContent = gameTimer.toFixed(1) + 's';
 
-  // Fulcrum
-  const spd = 280 * dt;
-  if (keys['w']) fulcrum.y -= spd; if (keys['s']) fulcrum.y += spd;
-  if (keys['a']) fulcrum.x -= spd; if (keys['d']) fulcrum.x += spd;
-  fulcrum.x = Math.max(fulcrum.radius, Math.min(W - fulcrum.radius, fulcrum.x));
-  fulcrum.y = Math.max(fulcrum.radius, Math.min(H - fulcrum.radius, fulcrum.y));
+  shoulderWanderTimer-=dt;
+  if(shoulderWanderTimer<=0){shoulderWanderTimer=2+Math.random()*3;
+    shoulderTarget={x:shoulderBase.x+(Math.random()-0.5)*120,y:shoulderBase.y+(Math.random()-0.5)*120};}
+  arm.shoulder.x+=(shoulderTarget.x-arm.shoulder.x)*1.2*dt;
+  arm.shoulder.y+=(shoulderTarget.y-arm.shoulder.y)*1.2*dt;
+
+  const spd=280*dt;
+  if(keys['w'])fulcrum.y-=spd;if(keys['s'])fulcrum.y+=spd;
+  if(keys['a'])fulcrum.x-=spd;if(keys['d'])fulcrum.x+=spd;
+  fulcrum.x=Math.max(fulcrum.radius,Math.min(W-fulcrum.radius,fulcrum.x));
+  fulcrum.y=Math.max(fulcrum.radius,Math.min(H-fulcrum.radius,fulcrum.y));
   resolveCollisions(fulcrum);
 
-  // Grip world pos
-  const gripWorld = gripLocked ? armPointAtT(Math.min(1, gripArmT)) : { x: mouse.x, y: mouse.y };
+  if(gripLocked){gripForce+=(Math.min(1,V.dist(mouse,armPointAtT(Math.min(1,gripArmT)))/180)-gripForce)*6*dt;}
+  else{gripForce+=-gripForce*8*dt;}
 
-  // Grip force
-  if (gripLocked) {
-    const pd = V.dist(mouse, gripWorld);
-    gripForce += (Math.min(1, pd / 180) - gripForce) * 6 * dt;
-  } else { gripForce += -gripForce * 8 * dt; }
+  // Grip slip
+  if(gripLocked&&gripForce>0.05){gripArmT+=gripForce*0.06*dt;if(gripArmT>1.0){gripLocked=false;gripArmT=0;}}
 
-  // ── V2: GRIP SLIP ──
-  // Force applied causes grip to slide toward the hand
-  if (gripLocked && gripForce > 0.05) {
-    const slipRate = gripForce * 0.06 * dt; // parametric units per second
-    gripArmT += slipRate;
-    // If slipped fully off the hand, grip is lost
-    if (gripArmT > 1.0) {
-      gripLocked = false;
-      gripArmT = 0;
-    }
-  }
+  // Track regrips
+  if(gripLocked&&!wasGripping){if(gameStarted)regrips++;wasGripping=true;}
+  if(!gripLocked)wasGripping=false;
+  // First grip doesn't count as regrip
+  if(regrips>0&&leverageSamples<5)regrips=0;
 
-  // Leverage based on grip position
-  if (gripLocked) {
-    const rawLev = leverageAtT(gripArmT);
-    leverage += (rawLev - leverage) * 6 * dt;
-  } else {
-    leverage += -leverage * 4 * dt;
-  }
+  if(gripLocked){const lv=leverageAtT(gripArmT);leverage+=(lv-leverage)*6*dt;}else{leverage+=-leverage*4*dt;}
 
-  // Fulcrum force
-  const fDist = V.dist(fulcrum, arm.elbow);
-  const fProx = Math.max(0, 1 - fDist / 120);
-  const rawFF = spaceHeld ? fProx : 0;
-  fulcrumForce += (rawFF - fulcrumForce) * (spaceHeld ? 6 : 8) * dt;
+  // Track peaks and averages
+  if(gripForce>peakGrip)peakGrip=gripForce;
+  if(fulcrumForce>peakFulcrum)peakFulcrum=fulcrumForce;
+  if(gameStarted&&gripLocked){leverageSum+=leverage;leverageSamples++;}
 
-  // ── TORQUE ──
-  // Base extension is strong, leverage is a multiplier that matters now
-  // Even at 20% leverage you can make progress, but sweet spot = much faster
-  const effLev = 0.15 + leverage * 0.85; // floor at 15%, up to 100%
-  const gripExt = gripLocked ? gripForce * effLev * 50 : 0;
-  const fulcrumExt = fulcrumForce * effLev * 40;
-  const totalExt = (gripExt + fulcrumExt) * dt;
+  const fDist=V.dist(fulcrum,arm.elbow),fProx=Math.max(0,1-fDist/120);
+  fulcrumForce+=((spaceHeld?fProx:0)-fulcrumForce)*(spaceHeld?6:8)*dt;
 
-  // V2: Resistance scales up as arm approaches full extension
-  // Easier to straighten from 40→20, harder from 10→0, very stiff past 0
-  const stiffness = arm.elbowDeg > 15 ? 1 : arm.elbowDeg > 5 ? 1.5 : arm.elbowDeg > 0 ? 2.5 : 4;
-  const resistance = 8 * stiffness * dt;
+  const effLev=0.15+leverage*0.85;
+  const gripExt=gripLocked?gripForce*effLev*50:0;
+  const fulcrumExt=fulcrumForce*effLev*40;
+  const stiffness=arm.elbowDeg>15?1:arm.elbowDeg>5?1.5:arm.elbowDeg>0?2.5:4;
+  arm.elbowDeg+=8*stiffness*dt-(gripExt+fulcrumExt)*dt;
+  arm.elbowDeg=Math.max(MAX_HYPER,Math.min(MAX_FLEX,arm.elbowDeg));
+  extensionVis+=(Math.min(1,(gripExt+fulcrumExt)/60)-extensionVis)*6*dt;
 
-  arm.elbowDeg += resistance - totalExt;
-  arm.elbowDeg = Math.max(MAX_HYPER, Math.min(MAX_FLEX, arm.elbowDeg));
-
-  extensionVis += (Math.min(1, (gripExt + fulcrumExt) / 60) - extensionVis) * 6 * dt;
-
-  // Shoulder angle wobble
-  arm.upperAngle = deg2rad(10) + Math.sin(time * 0.6) * deg2rad(2);
+  arm.upperAngle=deg2rad(10)+Math.sin(time*0.6)*deg2rad(2);
   updateFK();
 
-  // ── TAP ──
-  if (arm.elbowDeg <= 0) {
-    const hyperDeg = -arm.elbowDeg;
-    tapTimer += (hyperDeg / 3) * dt * 1.5;
-  } else {
-    tapTimer = Math.max(0, tapTimer - 0.4 * dt);
-  }
-  tapTimer = Math.max(0, Math.min(1, tapTimer));
-  if (tapTimer >= 1.0) {
-    gameWon = true;
-    document.getElementById('win-overlay').classList.add('show');
-  }
+  if(arm.elbowDeg<=0){tapTimer+=(-arm.elbowDeg/3)*dt*1.5;}else{tapTimer=Math.max(0,tapTimer-0.4*dt);}
+  tapTimer=Math.max(0,Math.min(1,tapTimer));
+  if(tapTimer>=1.0) showWin();
 
   // HUD
-  const setM = (id, v) => {
-    document.getElementById(id + 'Fill').style.width = (v * 100) + '%';
-    document.getElementById(id + 'Val').textContent = Math.round(v * 100) + '%';
-  };
-  setM('gripForce', gripForce);
-  setM('fulcrumForce', fulcrumForce);
-  setM('leverage', leverage);
-  setM('extension', extensionVis);
+  const setM=(id,v)=>{document.getElementById(id+'Fill').style.width=(v*100)+'%';document.getElementById(id+'Val').textContent=Math.round(v*100)+'%';};
+  setM('gripForce',gripForce);setM('fulcrumForce',fulcrumForce);setM('leverage',leverage);setM('extension',extensionVis);
 
-  const angEl = document.getElementById('angle-display');
-  const col = elbowColor(arm.elbowDeg);
-  const degR = Math.round(arm.elbowDeg * 10) / 10;
-  angEl.textContent = (degR >= 0 ? '+' : '') + degR.toFixed(1) + '°';
-  angEl.style.color = `rgb(${col[0]},${col[1]},${col[2]})`;
+  const angEl=document.getElementById('angle-display');
+  const col=elbowColor(arm.elbowDeg);const degR=Math.round(arm.elbowDeg*10)/10;
+  angEl.textContent=(degR>=0?'+':'')+degR.toFixed(1)+'°';angEl.style.color=colS(col);
 
-  let status = 'POSITIONING...';
-  if (tapTimer > 0.7) status = '⚠ TAPPING!';
-  else if (arm.elbowDeg < 0) status = 'HYPEREXTENSION';
-  else if (arm.elbowDeg < 5) status = 'FULL EXTENSION';
-  else if (arm.elbowDeg < 15) status = 'NEARLY STRAIGHT';
-  else if (gripLocked && gripForce > 0.3) status = 'EXTENDING...';
-  else if (gripLocked) status = 'GRIP SECURED';
-
-  // Grip slip warning
-  if (gripLocked && gripArmT > wristFrac) {
-    status = '⚠ GRIP SLIPPING!';
-    document.getElementById('status-text').style.color = '#ff6600';
-  } else {
-    document.getElementById('status-text').style.color =
-      tapTimer > 0.7 ? '#ffcc00' : arm.elbowDeg < 0 ? '#ff4444' : arm.elbowDeg < 10 ? '#ff8844' : '#666';
-  }
-  document.getElementById('status-text').textContent = status;
-
-  document.getElementById('grip-status').textContent = gripLocked ? 'GRIP: LOCKED' : 'GRIP: OPEN';
-  document.getElementById('grip-status').style.color = gripLocked ? '#00ff88' : '#ff4444';
+  let status='POSITIONING...';
+  if(tapTimer>0.7)status='⚠ TAPPING!';
+  else if(arm.elbowDeg<0)status='HYPEREXTENSION';
+  else if(arm.elbowDeg<5)status='FULL EXTENSION';
+  else if(arm.elbowDeg<15)status='NEARLY STRAIGHT';
+  else if(gripLocked&&gripForce>0.3)status='EXTENDING...';
+  else if(gripLocked)status='GRIP SECURED';
+  const slipping=gripLocked&&gripArmT>wristFrac;
+  if(slipping)status='⚠ GRIP SLIPPING!';
+  document.getElementById('status-text').textContent=status;
+  document.getElementById('status-text').style.color=slipping?'#ff6600':tapTimer>0.7?'#ffcc00':arm.elbowDeg<0?'#ff4444':arm.elbowDeg<10?'#ff8844':'#666';
+  document.getElementById('grip-status').textContent=gripLocked?'GRIP: LOCKED':'GRIP: OPEN';
+  document.getElementById('grip-status').style.color=gripLocked?'#00ff88':'#ff4444';
 }
 
 // ─── RENDERING ───
-function drawBone(a, b, w, color) {
-  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
+function drawLine(a,b,w,color){ctx.save();ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();}
+function drawCircle(p,r,fill,glow,sz){ctx.save();if(glow){ctx.shadowColor=glow;ctx.shadowBlur=sz||15;}ctx.fillStyle=fill;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.1)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.stroke();ctx.restore();}
+function drawCylinder(a,b,w,color){const dir=V.norm(V.sub(b,a)),perp=V.perp(dir),hw=w/2;const p1=V.add(a,V.scale(perp,hw)),p2=V.add(b,V.scale(perp,hw)),p3=V.sub(b,V.scale(perp,hw)),p4=V.sub(a,V.scale(perp,hw));ctx.save();ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.lineTo(p3.x,p3.y);ctx.lineTo(p4.x,p4.y);ctx.closePath();ctx.fill();ctx.fillStyle='rgba(255,255,255,0.06)';const h3=V.add(b,V.scale(perp,hw*0.3)),h4=V.add(a,V.scale(perp,hw*0.3));ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.lineTo(h3.x,h3.y);ctx.lineTo(h4.x,h4.y);ctx.closePath();ctx.fill();ctx.restore();}
+function drawCuboid(a,b,w,h,color){const dir=V.norm(V.sub(b,a)),perp=V.perp(dir),len=V.dist(a,b),c=V.lerp(a,b,0.5);const hh=h/2;const p1=V.add(V.add(c,V.scale(dir,-len/2)),V.scale(perp,hh)),p2=V.add(V.add(c,V.scale(dir,len/2)),V.scale(perp,hh)),p3=V.add(V.add(c,V.scale(dir,len/2)),V.scale(perp,-hh)),p4=V.add(V.add(c,V.scale(dir,-len/2)),V.scale(perp,-hh));ctx.save();ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.lineTo(p3.x,p3.y);ctx.lineTo(p4.x,p4.y);ctx.closePath();ctx.fill();ctx.strokeStyle='rgba(255,255,255,0.08)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.lineTo(p3.x,p3.y);ctx.lineTo(p4.x,p4.y);ctx.closePath();ctx.stroke();ctx.restore();}
+function drawArrow(from,to,color,w){const dir=V.norm(V.sub(to,from));if(V.dist(from,to)<5)return;ctx.save();ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=w||2.5;ctx.lineCap='round';ctx.shadowColor=color;ctx.shadowBlur=8;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();const hl=10,ha=0.4;ctx.beginPath();ctx.moveTo(to.x,to.y);ctx.lineTo(to.x-dir.x*hl+dir.y*hl*Math.tan(ha),to.y-dir.y*hl-dir.x*hl*Math.tan(ha));ctx.lineTo(to.x-dir.x*hl-dir.y*hl*Math.tan(ha),to.y-dir.y*hl+dir.x*hl*Math.tan(ha));ctx.closePath();ctx.fill();ctx.restore();}
+
+function renderArmBasic(stress,col,colStr){
+  const bCol=lerpC([176,160,144],col,stress*0.3),bStr=colS(bCol);
+  drawLine(arm.shoulder,arm.elbow,BONE_W*2.2,bStr);drawLine(arm.elbow,arm.wrist,BONE_W*1.7,bStr);drawLine(arm.wrist,arm.hand,BONE_W*1.3,bStr);
+  const jCol=lerpC([200,184,168],col,stress*0.5),jStr=colS(jCol);
+  drawCircle(arm.shoulder,arm.shoulder.radius,jStr,null,0);drawCircle(arm.elbow,arm.elbow.radius,colStr,stress>0.3?colStr:null,stress*35);
+  drawCircle(arm.wrist,arm.wrist.radius,jStr,null,0);drawCircle(arm.hand,arm.hand.radius,jStr,null,0);
 }
-function drawJoint(j, color, glow, sz) {
-  ctx.save(); if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = sz || 15; }
-  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(j.x, j.y, j.radius, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(j.x, j.y, j.radius, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+function renderArmUlnaRadius(stress,col,colStr){
+  drawLine(arm.shoulder,arm.elbow,BONE_W*2.2,colS(lerpC([176,160,144],col,stress*0.3)));
+  const dir=V.norm(V.sub(arm.wrist,arm.elbow)),perp=V.perp(dir);
+  const fStr=colS(lerpC([160,150,140],col,stress*0.25));
+  drawLine(V.add(arm.elbow,V.scale(perp,ULNA_SPREAD*0.3)),V.add(arm.wrist,V.scale(perp,ULNA_SPREAD)),BONE_W*1.2,fStr);
+  drawLine(V.sub(arm.elbow,V.scale(perp,ULNA_SPREAD*0.3)),V.sub(arm.wrist,V.scale(perp,ULNA_SPREAD)),BONE_W*1.0,fStr);
+  drawLine(arm.wrist,arm.hand,BONE_W*1.1,colS(lerpC([150,140,130],col,stress*0.15)));
+  const jCol=lerpC([200,184,168],col,stress*0.5),jStr=colS(jCol);
+  drawCircle(arm.shoulder,arm.shoulder.radius,jStr,null,0);drawCircle(arm.elbow,arm.elbow.radius,colStr,stress>0.3?colStr:null,stress*35);
+  drawCircle(arm.wrist,arm.wrist.radius,jStr,null,0);drawCircle(arm.hand,arm.hand.radius,jStr,null,0);
+  const mid=V.lerp(arm.elbow,arm.wrist,0.5);
+  ctx.save();ctx.font='7px "Share Tech Mono"';ctx.fillStyle='rgba(255,255,255,0.1)';ctx.textAlign='center';
+  ctx.fillText('ULNA',mid.x+perp.x*22,mid.y+perp.y*22);ctx.fillText('RADIUS',mid.x-perp.x*22,mid.y-perp.y*22);ctx.restore();
 }
-function drawArrow(from, to, color, w) {
-  const dir = V.norm(V.sub(to, from)); if (V.dist(from, to) < 5) return;
-  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color;
-  ctx.lineWidth = w || 2.5; ctx.lineCap = 'round'; ctx.shadowColor = color; ctx.shadowBlur = 8;
-  ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
-  const hl = 10, ha = 0.4; ctx.beginPath(); ctx.moveTo(to.x, to.y);
-  ctx.lineTo(to.x - dir.x*hl + dir.y*hl*Math.tan(ha), to.y - dir.y*hl - dir.x*hl*Math.tan(ha));
-  ctx.lineTo(to.x - dir.x*hl - dir.y*hl*Math.tan(ha), to.y - dir.y*hl + dir.x*hl*Math.tan(ha));
-  ctx.closePath(); ctx.fill(); ctx.restore();
+function renderArmAnatomical(stress,col,colStr){
+  const bStr=colS(lerpC([176,160,144],col,stress*0.3)),fStr=colS(lerpC([160,150,140],col,stress*0.25)),hStr=colS(lerpC([150,140,130],col,stress*0.15));
+  const jStr=colS(lerpC([200,184,168],col,stress*0.5));
+  drawCylinder(arm.shoulder,arm.elbow,20,bStr);drawCylinder(arm.elbow,arm.wrist,16,fStr);
+  drawCuboid(arm.wrist,arm.hand,HAND_LEN,22,hStr);
+  drawCircle(arm.shoulder,arm.shoulder.radius+2,jStr,null,0);
+  drawCircle(arm.elbow,arm.elbow.radius+2,colStr,stress>0.3?colStr:null,stress*40);
+  drawCircle(arm.wrist,arm.wrist.radius+1,jStr,null,0);
 }
 
-function render() {
-  ctx.clearRect(0, 0, W, H);
+function render(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();ctx.strokeStyle='rgba(255,255,255,0.018)';ctx.lineWidth=1;
+  for(let x=0;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}ctx.restore();
 
-  // Grid
-  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.018)'; ctx.lineWidth = 1;
-  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  ctx.restore();
+  const col=elbowColor(arm.elbowDeg),colStr=colS(col);
+  const stress=Math.max(0,(START_ANGLE-arm.elbowDeg)/(START_ANGLE-TAP_ANGLE));
 
-  const col = elbowColor(arm.elbowDeg);
-  const colStr = `rgb(${col[0]},${col[1]},${col[2]})`;
-  const stress = Math.max(0, (START_ANGLE - arm.elbowDeg) / (START_ANGLE - TAP_ANGLE));
+  const strEnd={x:arm.elbow.x+Math.cos(arm.upperAngle)*(FOREARM_LEN+HAND_LEN),y:arm.elbow.y+Math.sin(arm.upperAngle)*(FOREARM_LEN+HAND_LEN)};
+  ctx.save();ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;ctx.setLineDash([8,6]);
+  ctx.beginPath();ctx.moveTo(arm.elbow.x,arm.elbow.y);ctx.lineTo(strEnd.x,strEnd.y);ctx.stroke();ctx.setLineDash([]);
+  ctx.font='8px "Share Tech Mono"';ctx.fillStyle='rgba(255,255,255,0.12)';ctx.textAlign='left';ctx.fillText('0° STRAIGHT',strEnd.x+8,strEnd.y);ctx.restore();
 
-  // 0° reference line
-  const strEnd = {
-    x: arm.elbow.x + Math.cos(arm.upperAngle) * (FOREARM_LEN + HAND_LEN),
-    y: arm.elbow.y + Math.sin(arm.upperAngle) * (FOREARM_LEN + HAND_LEN),
-  };
-  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1; ctx.setLineDash([8, 6]);
-  ctx.beginPath(); ctx.moveTo(arm.elbow.x, arm.elbow.y); ctx.lineTo(strEnd.x, strEnd.y); ctx.stroke();
-  ctx.setLineDash([]); ctx.font = '8px "Share Tech Mono"'; ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.textAlign = 'left'; ctx.fillText('0° STRAIGHT', strEnd.x + 8, strEnd.y); ctx.restore();
+  const glowR=40+stress*45;const hg=ctx.createRadialGradient(arm.elbow.x,arm.elbow.y,0,arm.elbow.x,arm.elbow.y,glowR);
+  hg.addColorStop(0,colA(col,0.1+stress*0.5));hg.addColorStop(0.5,colA(col,0.03+stress*0.1));hg.addColorStop(1,colA(col,0));
+  ctx.fillStyle=hg;ctx.beginPath();ctx.arc(arm.elbow.x,arm.elbow.y,glowR,0,Math.PI*2);ctx.fill();
 
-  // Elbow heatmap glow
-  const glowR = 40 + stress * 45;
-  const hg = ctx.createRadialGradient(arm.elbow.x, arm.elbow.y, 0, arm.elbow.x, arm.elbow.y, glowR);
-  hg.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},${0.1 + stress * 0.5})`);
-  hg.addColorStop(0.5, `rgba(${col[0]},${col[1]},${col[2]},${0.03 + stress * 0.1})`);
-  hg.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`);
-  ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(arm.elbow.x, arm.elbow.y, glowR, 0, Math.PI * 2); ctx.fill();
+  if(viewMode===1)renderArmBasic(stress,col,colStr);else if(viewMode===2)renderArmUlnaRadius(stress,col,colStr);else renderArmAnatomical(stress,col,colStr);
 
-  // ── HUMERUS ──
-  const bBase = [176, 160, 144], bCol = lerpC(bBase, col, stress * 0.3);
-  const bStr = `rgb(${bCol[0]},${bCol[1]},${bCol[2]})`;
-  drawBone(arm.shoulder, arm.elbow, BONE_W * 2.2, bStr);
+  if(arm.elbowDeg<START_ANGLE-5){const ua=arm.upperAngle,fa=ua+deg2rad(arm.elbowDeg);ctx.save();ctx.strokeStyle=colA(col,0.3+stress*0.5);ctx.lineWidth=2;ctx.beginPath();ctx.arc(arm.elbow.x,arm.elbow.y,30,Math.min(ua,fa),Math.max(ua,fa));ctx.stroke();ctx.restore();}
 
-  // ── ULNA + RADIUS ──
-  const ur = getUlnaRadius();
-  const forearmCol = lerpC([160, 150, 140], col, stress * 0.25);
-  const fStr = `rgb(${forearmCol[0]},${forearmCol[1]},${forearmCol[2]})`;
-  // Ulna (slightly thicker)
-  drawBone(ur.ulna.start, ur.ulna.end, BONE_W * 1.4, fStr);
-  // Radius
-  drawBone(ur.radius.start, ur.radius.end, BONE_W * 1.2, fStr);
+  ctx.save();ctx.font='9px "Share Tech Mono"';ctx.textAlign='center';ctx.fillStyle='#555';ctx.fillText('SHOULDER',arm.shoulder.x,arm.shoulder.y-24);
+  ctx.fillStyle=colStr;ctx.fillText('ELBOW',arm.elbow.x,arm.elbow.y-24);ctx.fillStyle='#555';ctx.fillText('WRIST',arm.wrist.x,arm.wrist.y-18);ctx.restore();
+  if(stress>0.15){ctx.save();ctx.font='12px "Orbitron"';ctx.fillStyle=colA(col,0.4+stress*0.6);ctx.textAlign='center';ctx.fillText(((arm.elbowDeg>=0?'+':'')+arm.elbowDeg.toFixed(1))+'°',arm.elbow.x,arm.elbow.y+52);ctx.restore();}
 
-  // ── HAND (carpals + metacarpals) ──
-  const handCol = lerpC([150, 140, 130], col, stress * 0.15);
-  const hStr = `rgb(${handCol[0]},${handCol[1]},${handCol[2]})`;
-  drawBone(arm.wrist, arm.hand, BONE_W * 1.1, hStr);
+  const sweetPos=armPointAtT(sweetSpotT);const sp=0.6+Math.sin(time*4)*0.4;
+  ctx.save();ctx.shadowColor='#00ff88';ctx.shadowBlur=10+sp*8;ctx.fillStyle=`rgba(0,255,136,${0.5+sp*0.5})`;ctx.beginPath();ctx.arc(sweetPos.x,sweetPos.y,4+sp*2,0,Math.PI*2);ctx.fill();ctx.restore();
+  ctx.save();ctx.font='7px "Share Tech Mono"';ctx.fillStyle='rgba(0,255,136,0.4)';ctx.textAlign='center';ctx.fillText('GRIP HERE',sweetPos.x,sweetPos.y-12);ctx.restore();
 
-  // ── JOINTS ──
-  const jBase = [200, 184, 168], jCol = lerpC(jBase, col, stress * 0.5);
-  const jStr = `rgb(${jCol[0]},${jCol[1]},${jCol[2]})`;
-  drawJoint(arm.shoulder, jStr, null, 0);
-  drawJoint(arm.elbow, colStr, stress > 0.3 ? colStr : null, stress * 35);
-  drawJoint(arm.wrist, jStr, null, 0);
-  drawJoint(arm.hand, { ...arm.hand, radius: arm.hand.radius }, jStr, null, 0);
-  // Fix hand joint call
-  ctx.save(); ctx.fillStyle = jStr;
-  ctx.beginPath(); ctx.arc(arm.hand.x, arm.hand.y, arm.hand.radius, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(arm.hand.x, arm.hand.y, arm.hand.radius, 0, Math.PI * 2); ctx.stroke();
-  ctx.restore();
-
-  // Angle arc
-  if (arm.elbowDeg < START_ANGLE - 5) {
-    const ua = arm.upperAngle, fa = ua + deg2rad(arm.elbowDeg);
-    ctx.save(); ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${0.3 + stress * 0.5})`;
-    ctx.lineWidth = 2; ctx.beginPath();
-    ctx.arc(arm.elbow.x, arm.elbow.y, 30, Math.min(ua, fa), Math.max(ua, fa));
-    ctx.stroke(); ctx.restore();
-  }
-
-  // ── SWEET SPOT INDICATOR ──
-  const sweetPos = armPointAtT(sweetSpotT);
-  const sp = 0.6 + Math.sin(time * 4) * 0.4;
-  ctx.save(); ctx.shadowColor = '#00ff88'; ctx.shadowBlur = 10 + sp * 8;
-  ctx.fillStyle = `rgba(0, 255, 136, ${0.5 + sp * 0.5})`;
-  ctx.beginPath(); ctx.arc(sweetPos.x, sweetPos.y, 4 + sp * 2, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  // Sweet spot label
-  ctx.save(); ctx.font = '7px "Share Tech Mono"'; ctx.fillStyle = 'rgba(0,255,136,0.5)';
-  ctx.textAlign = 'center'; ctx.fillText('GRIP HERE', sweetPos.x, sweetPos.y - 12); ctx.restore();
-
-  // Labels
-  ctx.save(); ctx.font = '9px "Share Tech Mono"'; ctx.textAlign = 'center';
-  ctx.fillStyle = '#555'; ctx.fillText('SHOULDER', arm.shoulder.x, arm.shoulder.y - 24);
-  ctx.fillStyle = colStr; ctx.fillText('ELBOW', arm.elbow.x, arm.elbow.y - 24);
-  ctx.fillStyle = '#555'; ctx.fillText('WRIST', arm.wrist.x, arm.wrist.y - 18);
-
-  // Bone labels for ulna/radius
-  const forearmMid = V.lerp(arm.elbow, arm.wrist, 0.5);
-  const forearmDir = V.norm(V.sub(arm.wrist, arm.elbow));
-  const forearmPerp = V.perp(forearmDir);
-  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.font = '7px "Share Tech Mono"';
-  ctx.fillText('ULNA', forearmMid.x + forearmPerp.x * 18, forearmMid.y + forearmPerp.y * 18);
-  ctx.fillText('RADIUS', forearmMid.x - forearmPerp.x * 18, forearmMid.y - forearmPerp.y * 18);
-  ctx.restore();
-
-  // Angle readout at elbow
-  if (stress > 0.15) {
-    ctx.save(); ctx.font = '12px "Orbitron"';
-    ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${0.4 + stress * 0.6})`;
-    ctx.textAlign = 'center';
-    ctx.fillText(((arm.elbowDeg >= 0 ? '+' : '') + arm.elbowDeg.toFixed(1)) + '°', arm.elbow.x, arm.elbow.y + 52);
-    ctx.restore();
-  }
-
-  // ── GRIP ──
-  if (gripLocked) {
-    const gp = armPointAtT(Math.min(1, gripArmT));
-    const pd = V.dist(mouse, gp);
-
-    // Slip warning: color shifts from green→yellow→red as grip slides
-    const slipDanger = gripArmT > wristFrac ? Math.min(1, (gripArmT - wristFrac) * 6) : 0;
-    const gripCol = slipDanger > 0
-      ? `rgba(${255}, ${Math.round(100 - slipDanger * 80)}, ${Math.round(60 - slipDanger * 50)}`
-      : 'rgba(255, 60, 60';
-
-    // Tether
-    if (pd > 5) {
-      const intensity = Math.min(1, pd / 180);
-      ctx.save(); ctx.strokeStyle = gripCol + `,${0.1 + intensity * 0.35})`; ctx.lineWidth = 1 + intensity * 2;
-      ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(gp.x, gp.y); ctx.lineTo(mouse.x, mouse.y);
-      ctx.stroke(); ctx.setLineDash([]); ctx.restore();
-      const fDir = V.norm(V.sub(mouse, gp)); const aLen = 20 + gripForce * 65;
-      drawArrow(gp, V.add(gp, V.scale(fDir, aLen)), gripCol + `,${0.35 + gripForce * 0.5})`, 2 + gripForce * 2);
-    }
-
-    // Grip ring
-    ctx.save(); ctx.shadowColor = slipDanger > 0 ? '#ff6600' : '#ff4444';
-    ctx.shadowBlur = 12 + gripForce * 18;
-    ctx.strokeStyle = gripCol + `,${0.65 + gripForce * 0.35})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(gp.x, gp.y, 14, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = gripCol + `,${0.2 + gripForce * 0.3})`; 
-    ctx.beginPath(); ctx.arc(gp.x, gp.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-
-    // Label
-    ctx.save(); ctx.font = '8px "Orbitron"'; ctx.textAlign = 'center';
-    ctx.fillStyle = slipDanger > 0 ? '#ff6600' : '#ff4444';
-    ctx.fillText(slipDanger > 0 ? 'SLIPPING!' : 'GRIP', gp.x, gp.y + 26);
-    ctx.restore();
-
+  // Grip
+  if(gripLocked){
+    const gp=armPointAtT(Math.min(1,gripArmT)),pd=V.dist(mouse,gp);
+    const slipD=gripArmT>wristFrac?Math.min(1,(gripArmT-wristFrac)*6):0;
+    const gc=slipD>0?`rgba(255,${Math.round(100-slipD*80)},${Math.round(60-slipD*50)}`:'rgba(255,60,60';
+    if(pd>5){const i=Math.min(1,pd/180);ctx.save();ctx.strokeStyle=gc+`,${0.1+i*0.35})`;ctx.lineWidth=1+i*2;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(gp.x,gp.y);ctx.lineTo(mouse.x,mouse.y);ctx.stroke();ctx.setLineDash([]);ctx.restore();
+      const fD=V.norm(V.sub(mouse,gp)),aL=20+gripForce*65;drawArrow(gp,V.add(gp,V.scale(fD,aL)),gc+`,${0.35+gripForce*0.5})`,2+gripForce*2);}
+    ctx.save();ctx.shadowColor=slipD>0?'#ff6600':'#ff4444';ctx.shadowBlur=12+gripForce*18;ctx.strokeStyle=gc+`,${0.65+gripForce*0.35})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(gp.x,gp.y,14,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle=gc+`,${0.2+gripForce*0.3})`;ctx.beginPath();ctx.arc(gp.x,gp.y,10,0,Math.PI*2);ctx.fill();ctx.restore();
+    ctx.save();ctx.font='8px "Orbitron"';ctx.textAlign='center';ctx.fillStyle=slipD>0?'#ff6600':'#ff4444';ctx.fillText(slipD>0?'SLIPPING!':'GRIP',gp.x,gp.y+26);ctx.restore();
   } else {
-    // Hover preview
-    const { dist, t } = closestArmT(mouse);
-    if (dist < GRAB_DIST) {
-      const pt = armPointAtT(t);
-      ctx.save(); ctx.strokeStyle = 'rgba(255,80,80,0.4)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, 16, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
-      ctx.save(); ctx.font = '8px "Orbitron"'; ctx.fillStyle = 'rgba(255,80,80,0.6)';
-      ctx.textAlign = 'center'; ctx.fillText('CLICK TO GRIP', mouse.x, mouse.y + 24); ctx.restore();
-    }
+    const{dist,t}=closestArmT(mouse);if(dist<GRAB_DIST){const pt=armPointAtT(t);
+      ctx.save();ctx.strokeStyle='rgba(255,80,80,0.4)';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(pt.x,pt.y,16,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.restore();
+      ctx.save();ctx.font='8px "Orbitron"';ctx.fillStyle='rgba(255,80,80,0.6)';ctx.textAlign='center';ctx.fillText('CLICK TO GRIP',mouse.x,mouse.y+24);ctx.restore();}
   }
 
-  // ── FULCRUM ──
-  const fAct = spaceHeld && fulcrumForce > 0.1;
-  ctx.save(); ctx.shadowColor = fAct ? '#bb44ff' : '#4488ff'; ctx.shadowBlur = 20 + (fAct ? fulcrumForce * 20 : 0);
-  ctx.fillStyle = fAct ? `rgba(140,60,255,${0.7 + fulcrumForce * 0.3})` : 'rgba(40,100,255,0.75)';
-  ctx.beginPath(); ctx.arc(fulcrum.x, fulcrum.y, fulcrum.radius, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = fAct ? 'rgba(180,120,255,0.5)' : 'rgba(100,180,255,0.4)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(fulcrum.x, fulcrum.y, fulcrum.radius, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-  if (fulcrumForce > 0.05) {
-    const fD = V.norm(V.sub(arm.elbow, fulcrum));
-    drawArrow(fulcrum, V.add(fulcrum, V.scale(fD, 20 + fulcrumForce * 55)),
-      `rgba(170,80,255,${0.3 + fulcrumForce * 0.5})`, 2 + fulcrumForce * 2);
-  }
-  ctx.save(); ctx.font = '8px "Orbitron"'; ctx.fillStyle = spaceHeld ? '#bb88ff' : '#4488ff'; ctx.textAlign = 'center';
-  ctx.fillText('FULCRUM', fulcrum.x, fulcrum.y + fulcrum.radius + 16);
-  if (fAct) { ctx.fillStyle = `rgba(187,136,255,${fulcrumForce * 0.7})`; ctx.fillText('PRESSING', fulcrum.x, fulcrum.y + fulcrum.radius + 28); }
-  ctx.restore();
+  // Fulcrum
+  const fAct=spaceHeld&&fulcrumForce>0.1;
+  ctx.save();ctx.shadowColor=fAct?'#bb44ff':'#4488ff';ctx.shadowBlur=20+(fAct?fulcrumForce*20:0);
+  ctx.fillStyle=fAct?`rgba(140,60,255,${0.7+fulcrumForce*0.3})`:'rgba(40,100,255,0.75)';ctx.beginPath();ctx.arc(fulcrum.x,fulcrum.y,fulcrum.radius,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle=fAct?'rgba(180,120,255,0.5)':'rgba(100,180,255,0.4)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(fulcrum.x,fulcrum.y,fulcrum.radius,0,Math.PI*2);ctx.stroke();ctx.restore();
+  if(fulcrumForce>0.05){const fD=V.norm(V.sub(arm.elbow,fulcrum));drawArrow(fulcrum,V.add(fulcrum,V.scale(fD,20+fulcrumForce*55)),`rgba(170,80,255,${0.3+fulcrumForce*0.5})`,2+fulcrumForce*2);}
+  ctx.save();ctx.font='8px "Orbitron"';ctx.fillStyle=spaceHeld?'#bb88ff':'#4488ff';ctx.textAlign='center';ctx.fillText('FULCRUM',fulcrum.x,fulcrum.y+fulcrum.radius+16);
+  if(fAct){ctx.fillStyle=`rgba(187,136,255,${fulcrumForce*0.7})`;ctx.fillText('PRESSING',fulcrum.x,fulcrum.y+fulcrum.radius+28);}ctx.restore();
 
-  // Tap progress ring
-  if (tapTimer > 0.01) {
-    ctx.save(); ctx.strokeStyle = `rgba(255,204,0,${0.3 + tapTimer * 0.7})`;
-    ctx.lineWidth = 3 + tapTimer * 4; ctx.shadowColor = '#ffcc00'; ctx.shadowBlur = tapTimer * 25;
-    ctx.beginPath(); ctx.arc(arm.elbow.x, arm.elbow.y, 40, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * tapTimer);
-    ctx.stroke(); ctx.restore();
-  }
+  if(tapTimer>0.01){ctx.save();ctx.strokeStyle=`rgba(255,204,0,${0.3+tapTimer*0.7})`;ctx.lineWidth=3+tapTimer*4;ctx.shadowColor='#ffcc00';ctx.shadowBlur=tapTimer*25;ctx.beginPath();ctx.arc(arm.elbow.x,arm.elbow.y,40,-Math.PI/2,-Math.PI/2+Math.PI*2*tapTimer);ctx.stroke();ctx.restore();}
 
-  // Cursor
-  ctx.save(); ctx.strokeStyle = gripLocked ? 'rgba(255,100,100,0.4)' : 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(mouse.x - 8, mouse.y); ctx.lineTo(mouse.x + 8, mouse.y); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(mouse.x, mouse.y - 8); ctx.lineTo(mouse.x, mouse.y + 8); ctx.stroke();
-  if (gripLocked) { ctx.strokeStyle = 'rgba(255,80,60,0.2)'; ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 6, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.restore();
+  ctx.save();ctx.strokeStyle=gripLocked?'rgba(255,100,100,0.4)':'rgba(255,255,255,0.3)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(mouse.x-8,mouse.y);ctx.lineTo(mouse.x+8,mouse.y);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(mouse.x,mouse.y-8);ctx.lineTo(mouse.x,mouse.y+8);ctx.stroke();
+  if(gripLocked){ctx.strokeStyle='rgba(255,80,60,0.2)';ctx.beginPath();ctx.arc(mouse.x,mouse.y,6,0,Math.PI*2);ctx.stroke();}ctx.restore();
 }
 
-let lastTime = performance.now();
-function gameLoop(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
-  update(dt); render(); requestAnimationFrame(gameLoop);
-}
+let lastTime=performance.now();
+function gameLoop(now){const dt=Math.min(0.05,(now-lastTime)/1000);lastTime=now;update(dt);render();requestAnimationFrame(gameLoop);}
 requestAnimationFrame(gameLoop);
 </script>
 </body>
